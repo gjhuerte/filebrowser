@@ -1,7 +1,7 @@
-# Development (live reload for Go + hot reload for Vue)
+# Development (live reload for the Go backend; run Vite on the host)
 #   docker compose -f docker/dev/compose.yaml up --build
 #
-#   App:  http://localhost:${VITE_PORT}   (Vite dev server, proxies /api to the backend)
+#   App:  cd frontend && pnpm dev   → http://localhost:5173 (proxies /api to the backend)
 #   API:  http://localhost:${API_PORT}
 #   Settings live in docker/dev/.env (template: .env.example)
 #
@@ -16,11 +16,9 @@ x-app: &app
     context: ../..
     dockerfile: docker/dev/Dockerfile
     args:
-      NODE_VERSION: ${NODE_VERSION:-24}
       GO_VERSION: ${GO_VERSION:-1.27}
   volumes:
     - ../..:/app
-    - node-modules:/app/frontend/node_modules
     - go-mod:/go/pkg/mod
     - go-build:/root/.cache/go-build
     - ${FB_FILES_DIR:-files}:/srv
@@ -32,23 +30,9 @@ services:
     working_dir: /app
     command: air -c docker/dev/.air.toml
     ports:
-      - "${VITE_PORT:-5173}:5173"
       - "${API_PORT:-8080}:8080"
 
-  frontend:
-    <<: *app
-    working_dir: /app/frontend
-    command: sh -c "pnpm install --frozen-lockfile && pnpm dev --host 0.0.0.0 --port 5173"
-    environment:
-      # Domains allowed to open the dev server through a reverse proxy
-      VITE_ALLOWED_HOSTS: ${VITE_ALLOWED_HOSTS:-}
-    # Share the backend's network so Vite's proxy to 127.0.0.1:8080 just works
-    network_mode: service:backend
-    depends_on:
-      - backend
-
 volumes:
-  node-modules:
   go-mod:
   go-build:
   files:
